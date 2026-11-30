@@ -58,6 +58,61 @@ VI.B variant) is made on the validation set; the test sets are used once.
 Notebook 04 checks the data, finds how the VI.A LR images were made, fixes the split and scores baselines. Notebook 05
 trains and evaluates the models. All Test VI training ran on the CPU because the shared GPU was busy.
 
+## After the tests: physics checks and a sim-to-real pilot
+
+These experiments came after the test submission. Scripts are in `src/`, results in `report/` and `runs/`. Everything ran
+on the CPU, and the VI.B test set was scored once per experiment.
+
+**Physics checks** (`src/physics_checks.py`, `report/results_06_physics_checks.json`). PSNR does not show whether the arcs
+are right, so the outputs are also checked for arc flux, ring size and consistency with the input.
+
+* On VI.B the fine-tuned EDSR loses 14 % of the arc flux and makes rings 12 % too small, although it gains 3.3 dB PSNR.
+* On VI.A the arc flux is right (−0.2 %). Degrading the output again and comparing it with the input gives a reduced χ² of
+  0.92 (0.995 for the true HR image), and an injected blob of peak 0.05 is found in 93 % of cases at 3.3 % false alarms.
+  On VI.B the same test is blind, because a Gaussian-blur forward model does not fit HSC data.
+
+**HSC-like degradation** (`src/measure_vib.py`, `src/pilot_params.py`, `src/pilot_degrade.py`, `src/pilot_closure.py`).
+Measured on the 243 VI.B train pairs only: PSF σ about 2.75 HR px (2.0–4.0), correlated and signal-dependent noise, each
+file scaled to peak 1, a bright lens galaxy, and arcs about 3× smaller than in VI.A. VI.A HR images are degraded on the fly
+with parameters drawn from these per-image values, and the degraded images match the measured statistics
+(`report/results_07_pilot_closure.json`, `report/figures/07_pilot_degradation_preview.png`).
+
+**Pre-training, then fine-tuning on N real pairs** (`src/pilot_train.py`, `src/sweep_realpairs.py`,
+`src/sweep_summary.py`). The VI.A model is trained for 15 epochs on degraded VI.A images (epoch chosen on VI.B validation),
+then fine-tuned on N real VI.B pairs. VI.B test PSNR (n = 30) with paired-bootstrap 95 % CI:
+
+| Real pairs | VI.A start (dB) | Realistic start (dB) | Realistic − VI.A (dB) |
+|---|---|---|---|
+| 0 | 29.24 | 30.74 | +1.49 [+0.05, +2.82] |
+| 10 | 30.48 | 30.78 | +0.30 [+0.02, +0.58] |
+| 30 | 31.94 | 32.02 | +0.07 [−0.13, +0.27] |
+| 100 | 32.24 | 32.20 | −0.04 [−0.16, +0.07] |
+| 242 | 32.15 | 32.05 | −0.10 [−0.37, +0.15] |
+
+* 0 = no fine-tuning; 10 to 100 = mean over 3 random nested subsets; every fine-tuning run had 1,600 steps; 242 = all train
+  pairs except the corrupt `HR_12.npy` (`report/results_08_sweep_summary.json`, `report/figures/08_sweep_psnr_vs_n.png`).
+* Without real pairs, the realistic model gains +1.63 dB over the brightness-fit baseline (95 % CI [+0.21, +2.94]; the old
+  VI.A model gains +0.14), and the arc-flux error falls from −37 % to −4.5 %. It is worth about 10 real pairs, and when
+  fine-tuned it reaches its best validation PSNR 3 to 10× sooner. From 30 pairs on it no longer improves PSNR, and after
+  fine-tuning the −14 % flux error comes back.
+* Refitting brightness per image against the HST image (an oracle diagnostic, not a method) puts the no-fine-tuning model
+  3.0 dB above bicubic, better on 29 of 30 images. Each VI.B file is scaled to peak 1 on its own, so VI.B PSNR partly
+  scores brightness calibration.
+* The realistic model looks better on validation than on test, partly because its pre-training epoch was chosen on the
+  same 27 validation pairs.
+* Two VI.B files are corrupt (horizontal stripes, no source): `HR_12.npy` (train) and `LR_192.npy` (test). Results on the
+  29 clean test pairs agree (`report/results_07_pilot.json` has both).
+
+To rerun (needs the notebook 05 weights in `weights/`, including `edsr_superres_b_from_scratch.pt`):
+
+```bash
+python src/physics_checks.py
+python src/measure_vib.py && python src/pilot_params.py && python src/pilot_closure.py
+python src/pilot_train.py                                  # about 5.5 h on 12 CPU threads
+WORKER=0 NWORKERS=2 python src/sweep_realpairs.py & WORKER=1 NWORKERS=2 python src/sweep_realpairs.py; wait
+python src/sweep_summary.py
+```
+
 ## Notebooks
 
 | Notebook | Content |

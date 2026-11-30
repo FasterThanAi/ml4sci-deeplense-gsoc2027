@@ -1,0 +1,276 @@
+{
+  "stage1": {
+    "cfg": {
+      "epochs": 15,
+      "batch_size": 32,
+      "lr": 0.0001,
+      "warmup_epochs": 1,
+      "seed": 42
+    },
+    "best_epoch": 4,
+    "best_valid_psnr": 32.35381110776299,
+    "degrade_cfg": {
+      "p_zoom": 0.8,
+      "zoom": [
+        0.2,
+        1.0
+      ],
+      "crop": 128,
+      "p_lens": 0.9,
+      "lens_peak": [
+        2.0,
+        60.0
+      ],
+      "lens_re": [
+        3.0,
+        15.0
+      ],
+      "lens_n": [
+        0.7,
+        2.0
+      ],
+      "lens_q": [
+        0.6,
+        1.0
+      ],
+      "psf_jitter": 0.125,
+      "s0_jitter": [
+        0.9,
+        1.1
+      ],
+      "gain_k": [
+        0.0005,
+        0.03
+      ],
+      "noise_corr_sigma": [
+        0.45,
+        0.65
+      ]
+    }
+  },
+  "stage2": {
+    "cfg": {
+      "epochs": 200,
+      "batch_size": 16,
+      "warmup_epochs": 5,
+      "eval_every": 5,
+      "seed": 42,
+      "lr": 0.0001
+    },
+    "best_epoch": 100,
+    "best_valid_psnr": 33.5602240785197
+  },
+  "valid_psnr": {
+    "old VI.A, no fine-tuning": 30.527727427712826,
+    "realistic, no fine-tuning": 32.35381110776299,
+    "old VI.A, fine-tuned": 33.37571333775015,
+    "old, from scratch": 33.221869907365324,
+    "realistic, fine-tuned": 33.5602240785197
+  },
+  "test": {
+    "all_30": {
+      "methods": {
+        "bicubic + brightness fit": {
+          "psnr": 29.10680394279432,
+          "ssim": 0.6703883791899293,
+          "mse": 0.0024725551487455558,
+          "flux_rel_err_mean": -0.36284440755844116,
+          "flux_rel_err_absmedian": 0.3431558907032013,
+          "radius_rel_err_mean": -0.076342142211971,
+          "radius_rel_err_absmedian": 0.09337309500939556,
+          "total_flux_rel_err_mean": 0.48234155774116516
+        },
+        "old VI.A, no fine-tuning": {
+          "psnr": 29.244421341665277,
+          "ssim": 0.6914920866756901,
+          "mse": 0.0024141302055859255,
+          "flux_rel_err_mean": -0.36736297607421875,
+          "flux_rel_err_absmedian": 0.34511393308639526,
+          "radius_rel_err_mean": -0.07826289849263099,
+          "radius_rel_err_absmedian": 0.09418427172364863,
+          "total_flux_rel_err_mean": 0.4790014624595642
+        },
+        "realistic, no fine-tuning": {
+          "psnr": 30.735597353491542,
+          "ssim": 0.658679337785702,
+          "mse": 0.0030913957198162464,
+          "flux_rel_err_mean": -0.0453532412648201,
+          "flux_rel_err_absmedian": 0.20093613862991333,
+          "radius_rel_err_mean": -0.1297208714556641,
+          "radius_rel_err_absmedian": 0.09051419524259802,
+          "total_flux_rel_err_mean": -0.16188961267471313
+        },
+        "old VI.A, fine-tuned": {
+          "psnr": 32.407790971497626,
+          "ssim": 0.7998053877100808,
+          "mse": 0.00212692385617636,
+          "flux_rel_err_mean": -0.13774102926254272,
+          "flux_rel_err_absmedian": 0.14715754985809326,
+          "radius_rel_err_mean": -0.11759752770193263,
+          "radius_rel_err_absmedian": 0.08510584487465983,
+          "total_flux_rel_err_mean": 0.20184750854969025
+        },
+        "old, from scratch": {
+          "psnr": 32.34824229308834,
+          "ssim": 0.7975095121757837,
+          "mse": 0.0020013428085500213,
+          "flux_rel_err_mean": -0.138957217335701,
+          "flux_rel_err_absmedian": 0.1370420753955841,
+          "radius_rel_err_mean": -0.13673446821481708,
+          "radius_rel_err_absmedian": 0.09049299748454426,
+          "total_flux_rel_err_mean": 0.14561793208122253
+        },
+        "realistic, fine-tuned": {
+          "psnr": 32.357116226301684,
+          "ssim": 0.7978421757370834,
+          "mse": 0.0022217276535027664,
+          "flux_rel_err_mean": -0.14131860435009003,
+          "flux_rel_err_absmedian": 0.15226799249649048,
+          "radius_rel_err_mean": -0.11405294661455488,
+          "radius_rel_err_absmedian": 0.08803321040180556,
+          "total_flux_rel_err_mean": 0.24780966341495514
+        }
+      },
+      "psnr_comparisons": {
+        "realistic, no fine-tuning - bicubic + brightness fit": {
+          "diff": 1.6287934106972273,
+          "ci_low": 0.2103709746048703,
+          "ci_high": 2.941336232993626,
+          "share_positive": 0.9885
+        },
+        "old VI.A, no fine-tuning - bicubic + brightness fit": {
+          "diff": 0.13761739887095553,
+          "ci_low": 0.08587426170112013,
+          "ci_high": 0.18943749388426503,
+          "share_positive": 1.0
+        },
+        "realistic, no fine-tuning - old VI.A, no fine-tuning": {
+          "diff": 1.4911760118262718,
+          "ci_low": 0.046977840276402186,
+          "ci_high": 2.8219500845048997,
+          "share_positive": 0.978
+        },
+        "realistic, fine-tuned - old VI.A, fine-tuned": {
+          "diff": -0.050674745195941465,
+          "ci_low": -0.1346487616168965,
+          "ci_high": 0.03139198669172042,
+          "share_positive": 0.1095
+        },
+        "realistic, fine-tuned - old, from scratch": {
+          "diff": 0.008873933213348196,
+          "ci_low": -0.1739573304452908,
+          "ci_high": 0.18237269576372284,
+          "share_positive": 0.5285
+        },
+        "realistic, fine-tuned - bicubic + brightness fit": {
+          "diff": 3.2503122835073612,
+          "ci_low": 2.145855405716987,
+          "ci_high": 4.3292001930803305,
+          "share_positive": 1.0
+        }
+      }
+    },
+    "clean_29": {
+      "methods": {
+        "bicubic + brightness fit": {
+          "psnr": 29.54630908188815,
+          "ssim": 0.6791738808733429,
+          "mse": 0.0017607639366391124,
+          "flux_rel_err_mean": -0.3516768217086792,
+          "flux_rel_err_absmedian": 0.34001678228378296,
+          "radius_rel_err_mean": -0.07616679925899608,
+          "radius_rel_err_absmedian": 0.09435484000833705,
+          "total_flux_rel_err_mean": 0.2802606225013733
+        },
+        "old VI.A, no fine-tuning": {
+          "psnr": 29.686944730125422,
+          "ssim": 0.7010321086858938,
+          "mse": 0.0017094641117923796,
+          "flux_rel_err_mean": -0.35611316561698914,
+          "flux_rel_err_absmedian": 0.34004706144332886,
+          "radius_rel_err_mean": -0.07779116639200218,
+          "radius_rel_err_absmedian": 0.09568566213322638,
+          "total_flux_rel_err_mean": 0.277120977640152
+        },
+        "realistic, no fine-tuning": {
+          "psnr": 31.295856340875915,
+          "ssim": 0.6566707425695969,
+          "mse": 0.0019711403096002614,
+          "flux_rel_err_mean": -0.019470909610390663,
+          "flux_rel_err_absmedian": 0.1969982385635376,
+          "radius_rel_err_mean": -0.13217157619878153,
+          "radius_rel_err_absmedian": 0.09078702253746007,
+          "total_flux_rel_err_mean": -0.3529837429523468
+        },
+        "old VI.A, fine-tuned": {
+          "psnr": 32.976868790170414,
+          "ssim": 0.8066998653912675,
+          "mse": 0.0013148475842430871,
+          "flux_rel_err_mean": -0.11300969123840332,
+          "flux_rel_err_absmedian": 0.14614319801330566,
+          "radius_rel_err_mean": -0.12067533951929463,
+          "radius_rel_err_absmedian": 0.09056258105283066,
+          "total_flux_rel_err_mean": 0.029644249007105827
+        },
+        "old, from scratch": {
+          "psnr": 32.88675313955336,
+          "ssim": 0.8060971609995344,
+          "mse": 0.001338442023021179,
+          "flux_rel_err_mean": -0.11284017562866211,
+          "flux_rel_err_absmedian": 0.1271713376045227,
+          "radius_rel_err_mean": -0.1420575047365455,
+          "radius_rel_err_absmedian": 0.09320871307029732,
+          "total_flux_rel_err_mean": -0.0052865599282085896
+        },
+        "realistic, fine-tuned": {
+          "psnr": 32.94079917459725,
+          "ssim": 0.8058121505897359,
+          "mse": 0.0013107620370032518,
+          "flux_rel_err_mean": -0.11983965337276459,
+          "flux_rel_err_absmedian": 0.1463545560836792,
+          "radius_rel_err_mean": -0.11500399328650623,
+          "radius_rel_err_absmedian": 0.08940869495696802,
+          "total_flux_rel_err_mean": 0.05560856685042381
+        }
+      },
+      "psnr_comparisons": {
+        "realistic, no fine-tuning - bicubic + brightness fit": {
+          "diff": 1.7495472589877654,
+          "ci_low": 0.3349294317177031,
+          "ci_high": 3.1151848046519786,
+          "share_positive": 0.992
+        },
+        "old VI.A, no fine-tuning - bicubic + brightness fit": {
+          "diff": 0.14063564823727442,
+          "ci_low": 0.09020094581934755,
+          "ci_high": 0.19764479205802862,
+          "share_positive": 1.0
+        },
+        "realistic, no fine-tuning - old VI.A, no fine-tuning": {
+          "diff": 1.608911610750491,
+          "ci_low": 0.16033206342110246,
+          "ci_high": 2.975786716845242,
+          "share_positive": 0.987
+        },
+        "realistic, fine-tuned - old VI.A, fine-tuned": {
+          "diff": -0.036069615573156535,
+          "ci_low": -0.11869197067480249,
+          "ci_high": 0.04313169048566338,
+          "share_positive": 0.1835
+        },
+        "realistic, fine-tuned - old, from scratch": {
+          "diff": 0.05404603504389504,
+          "ci_low": -0.1072251168120407,
+          "ci_high": 0.2180173857516778,
+          "share_positive": 0.7205
+        },
+        "realistic, fine-tuned - bicubic + brightness fit": {
+          "diff": 3.3944900927091024,
+          "ci_low": 2.2672506696813213,
+          "ci_high": 4.506599733262486,
+          "share_positive": 1.0
+        }
+      }
+    }
+  }
+}

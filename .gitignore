@@ -8,3 +8,10 @@ runs/smoke/
 runs/*.log
 !weights/edsr_superres_a_best.pt
 !weights/edsr_superres_b_finetuned.pt
+runs/**/*.log
+runs/**/*.npz
+runs/**/*.npy
+runs/**/*.pt
+runs/physics_smoke/
+!runs/pilot/vib_train_params.npz
+runs/**/*.png
