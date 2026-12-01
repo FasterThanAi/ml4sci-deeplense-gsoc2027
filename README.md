@@ -84,17 +84,23 @@ then fine-tuned on N real VI.B pairs. VI.B test PSNR (n = 30) with paired-bootst
 | Real pairs | VI.A start (dB) | Realistic start (dB) | Realistic − VI.A (dB) |
 |---|---|---|---|
 | 0 | 29.24 | 30.74 | +1.49 [+0.05, +2.82] |
-| 10 | 30.48 | 30.78 | +0.30 [+0.02, +0.58] |
-| 30 | 31.94 | 32.02 | +0.07 [−0.13, +0.27] |
+| 10 | 30.83 | 31.43 | +0.60 [+0.21, +0.97] |
+| 30 | 31.90 | 32.20 | +0.29 [+0.02, +0.58] |
 | 100 | 32.24 | 32.20 | −0.04 [−0.16, +0.07] |
 | 242 | 32.15 | 32.05 | −0.10 [−0.37, +0.15] |
 
 * 0 = no fine-tuning; 10 to 100 = mean over 3 random nested subsets; every fine-tuning run had 1,600 steps; 242 = all train
-  pairs except the corrupt `HR_12.npy` (`report/results_08_sweep_summary.json`, `report/figures/08_sweep_psnr_vs_n.png`).
+  pairs except the corrupt `HR_12.npy`.
+* Rows 10 and 30 come from `src/adapt_fewshot.py` (validation at step 0 and every 40 steps, `report/results_09_adapt.json`).
+  Rows 100 and 242 come from the first sweep, `src/sweep_realpairs.py` (validation every ~80 steps,
+  `report/results_08_sweep_summary.json`, `report/figures/08_sweep_psnr_vs_n.png`). The first sweep also gave
+  +0.30 at 10 pairs and +0.07 at 30 pairs: with few pairs, full fine-tuning can collapse between two validation checks,
+  so the coarse schedule missed the best weights in some runs.
 * Without real pairs, the realistic model gains +1.63 dB over the brightness-fit baseline (95 % CI [+0.21, +2.94]; the old
-  VI.A model gains +0.14), and the arc-flux error falls from −37 % to −4.5 %. It is worth about 10 real pairs, and when
-  fine-tuned it reaches its best validation PSNR 3 to 10× sooner. From 30 pairs on it no longer improves PSNR, and after
-  fine-tuning the −14 % flux error comes back.
+  VI.A model gains +0.14), and the arc-flux error falls from −37 % to −4.5 %. Without fine-tuning it is level with the VI.A
+  model fine-tuned on 10 real pairs (30.74 vs 30.83 dB). Fine-tuned, it stays ahead at 10 and 30 pairs and reaches its best
+  validation PSNR 3 to 10× sooner; at 100 and 242 pairs the difference is within noise. After fine-tuning on all real
+  pairs the −14 % flux error comes back.
 * Refitting brightness per image against the HST image (an oracle diagnostic, not a method) puts the no-fine-tuning model
   3.0 dB above bicubic, better on 29 of 30 images. Each VI.B file is scaled to peak 1 on its own, so VI.B PSNR partly
   scores brightness calibration.
@@ -102,6 +108,26 @@ then fine-tuned on N real VI.B pairs. VI.B test PSNR (n = 30) with paired-bootst
   same 27 validation pairs.
 * Two VI.B files are corrupt (horizontal stripes, no source): `HR_12.npy` (train) and `LR_192.npy` (test). Results on the
   29 clean test pairs agree (`report/results_07_pilot.json` has both).
+
+**Which parameters to adapt with few real pairs** (`src/adapt_fewshot.py`, `src/adapt_summary.py`,
+`report/results_09_adapt.json`, `report/figures/09_adapt_methods.png`). From the realistic start, five parameter sets
+were adapted on the same subsets, 1,600 steps each. VI.B test PSNR (n = 30), mean over 3 subsets; the difference is to
+full fine-tuning with paired-bootstrap 95 % CI:
+
+| Trained (parameters) | 10 pairs | − full | 30 pairs | − full |
+|---|---|---|---|---|
+| nothing (0) | 30.74 | | 30.74 | |
+| output scale + offset (2) | 31.26 | −0.17 [−0.87, +0.52] | 31.36 | −0.84 [−1.26, −0.37] |
+| conv biases (2.4 k) | 31.61 | +0.18 [−0.09, +0.47] | 31.84 | −0.36 [−0.63, −0.10] |
+| 1×1 adapters (17.5 k) | 31.39 | −0.04 [−0.50, +0.42] | 31.91 | −0.28 [−0.47, −0.11] |
+| **upsampler + output conv (148 k)** | **31.78** | **+0.35 [+0.06, +0.65]** | 31.98 | −0.22 [−0.44, −0.01] |
+| everything (1.37 M) | 31.43 | | **32.20** | |
+
+* With 10 pairs, training only the upsampler and output conv beats full fine-tuning and is the steadiest across subsets
+  (31.6 to 31.9 dB vs 30.9 to 31.9 dB). With 30 pairs, full fine-tuning is best. Learning rates were set once per method
+  (1e-4 for the two largest sets, 1e-3 for the others), not tuned.
+* Adapting brings back part of the flux bias of the real pairs: arc-flux error −4.5 % without adaptation, −4 to −12 %
+  after it at 10 pairs.
 
 To rerun (needs the notebook 05 weights in `weights/`, including `edsr_superres_b_from_scratch.pt`):
 
@@ -111,6 +137,9 @@ python src/measure_vib.py && python src/pilot_params.py && python src/pilot_clos
 python src/pilot_train.py                                  # about 5.5 h on 12 CPU threads
 WORKER=0 NWORKERS=2 python src/sweep_realpairs.py & WORKER=1 NWORKERS=2 python src/sweep_realpairs.py; wait
 python src/sweep_summary.py
+WORKER=0 NWORKERS=2 python src/adapt_fewshot.py & WORKER=1 NWORKERS=2 python src/adapt_fewshot.py; wait   # about 4 h
+START=old METHODS=full python src/adapt_fewshot.py      # VI.A start with the same validation schedule, about 2.5 h
+python src/adapt_summary.py
 ```
 
 ## Notebooks
