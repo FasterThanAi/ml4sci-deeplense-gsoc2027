@@ -49,8 +49,12 @@ def valid_psnr(model, LRm, HR, idx):
     return S.metrics(S.predict_sr(model, LRm, idx, DEV), HR[idx]).psnr.mean()
 
 
-def pretrain(HR_A, tr_a, LR_Bm, HR_B, va_b, cfg):
-    """Stage 1. Checkpoints every epoch to OUT/stage1_last.pt and resumes from it."""
+def pretrain(HR_A, tr_a, LR_Bm, HR_B, va_b, cfg, out=None, seed=None, dcfg=None):
+    """Stage 1. Checkpoints every epoch to <out>/stage1_last.pt and resumes from it.
+    out, seed and dcfg (degradation config) default to OUT, SEED and pilot_degrade.CFG; ablate_degrade.py changes them."""
+    out = OUT if out is None else out
+    seed = SEED if seed is None else seed
+    dcfg = D.CFG if dcfg is None else dcfg
     model = load_model(ROOT / "weights/edsr_superres_a_best.pt")
     opt = torch.optim.Adam(model.parameters(), lr=cfg["lr"], betas=(0.9, 0.99))
     spe = int(np.ceil(len(tr_a) / cfg["batch_size"]))
@@ -65,7 +69,7 @@ def pretrain(HR_A, tr_a, LR_Bm, HR_B, va_b, cfg):
     history, best, start = [], {"psnr": valid_psnr(model, LR_Bm, HR_B, va_b), "epoch": 0}, 1
     best["state"] = copy.deepcopy(model.state_dict())
     log(f"stage 1 start: VI.B valid PSNR of the VI.A model {best['psnr']:.3f} dB")
-    ck = OUT / "stage1_last.pt"
+    ck = out / "stage1_last.pt"
     if ck.exists():
         c = torch.load(ck, map_location="cpu", weights_only=False)
         model.load_state_dict(c["model"]); opt.load_state_dict(c["opt"]); sched.load_state_dict(c["sched"])
@@ -73,12 +77,12 @@ def pretrain(HR_A, tr_a, LR_Bm, HR_B, va_b, cfg):
         log(f"resumed after epoch {c['epoch']}")
     for epoch in range(start, cfg["epochs"] + 1):
         model.train()
-        gen = torch.Generator().manual_seed(SEED * 1000 + epoch)
+        gen = torch.Generator().manual_seed(seed * 1000 + epoch)
         order = tr_a[torch.randperm(len(tr_a), generator=gen).numpy()]
         t0, losses = time.time(), []
         for s in range(0, len(order), cfg["batch_size"]):
             hr = torch.from_numpy(HR_A[order[s:s + cfg["batch_size"]]])[:, None]
-            lr_b, hr_b = D.degrade(hr, gen)
+            lr_b, hr_b = D.degrade(hr, gen, dcfg)
             lr_b, hr_b = S.augment_pair(lr_b, hr_b)
             loss = F.l1_loss(model(lr_b), hr_b)
             opt.zero_grad(set_to_none=True)
@@ -95,9 +99,9 @@ def pretrain(HR_A, tr_a, LR_Bm, HR_B, va_b, cfg):
             f"(best {best['psnr']:.3f} @ {best['epoch']}) | {time.time() - t0:.0f}s")
         torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), sched=sched.state_dict(), history=history,
                         best=best, epoch=epoch), ck)
-    pd.DataFrame(history).to_csv(OUT / "stage1_history.csv", index=False)
+    pd.DataFrame(history).to_csv(out / "stage1_history.csv", index=False)
     torch.save({"state_dict": best["state"], "cfg": cfg, "epoch": best["epoch"], "valid_psnr": best["psnr"],
-                "degrade_cfg": D.CFG}, OUT / "edsr_realistic_pretrained.pt")
+                "degrade_cfg": dcfg}, out / "edsr_realistic_pretrained.pt")
     return best
 
 

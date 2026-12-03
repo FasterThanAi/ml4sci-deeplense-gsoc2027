@@ -157,6 +157,33 @@ conv ("tail") and full fine-tuning, with λ · mean |F(SR) / F(HR) − 1| added 
   peak-normalised VI.B files do not let a model recover, plus a common structural deficit. The flux term only shifts the mean,
   so flux is kept as an evaluation check, not a training loss.
 
+**Which part of the degradation matters** (`src/ablate_degrade.py`, `src/ablate_summary.py`,
+`report/results_11_ablation.json`, `report/figures/11_ablation.png`). Stage 1 of the pilot rerun once per variant, each with
+one of the five parts of `pilot_degrade.py` switched off (`CFG["off"]`). Random draws are the same whatever is off, so that
+part is the only difference. `full_seed43` is the full degradation with another seed. Each model is scored without
+fine-tuning and after tail adaptation on 10 real pairs (3 subsets, as above). VI.B test (n = 30), difference to the full
+degradation (runs/pilot, runs/adapt) with paired-bootstrap 95 % CI; "refit flux" is the arc-flux error after the brightness
+refit above:
+
+| Switched off | PSNR − full, no adaptation | PSNR − full, tail 10 pairs | Refit flux − full, tail 10 pairs (points of %) |
+|---|---|---|---|
+| nothing (seed 43) | −0.24 [−0.31, −0.15] | +0.01 [−0.04, +0.05] | −0.3 [−0.7, +0.1] |
+| PSF | −1.49 [−2.82, −0.05] | −1.50 [−1.92, −1.05] | −0.3 [−1.5, +0.8] |
+| sky level | −1.83 [−3.61, +0.08] | −0.77 [−1.14, −0.40] | −3.5 [−4.9, −2.1] |
+| noise | +0.62 [+0.19, +1.05] | −0.10 [−0.24, +0.04] | −0.2 [−0.9, +0.6] |
+| lens light | +0.23 [−0.40, +0.83] | −0.05 [−0.25, +0.16] | −1.9 [−3.5, −0.5] |
+| zoom-out | −0.30 [−0.67, +0.05] | −0.07 [−0.20, +0.06] | 0.0 [−0.5, +0.5] |
+
+* The second seed moves the score without adaptation by 0.24 dB (both picked epoch 4), so differences of that size there
+  are training noise; after tail adaptation the two seeds agree to 0.01 dB.
+* Without the PSF, validation PSNR never got above the VI.A model it starts from (best 29.1 against 30.5 dB), so the epoch
+  rule kept the VI.A model, and after 10 real pairs it is still 1.5 dB behind. The sky level is second (−0.8 dB after
+  adaptation). Noise, lens light and zoom-out make no measurable difference after 10 real pairs.
+* Without noise, PSNR before adaptation is higher, but oracle PSNR is lower (34.4 vs 35.3 dB) and the refit arc flux is
+  −18 % instead of −13 %, which suggests the noise amplitude is somewhat too high.
+* No part explains the common −13 % arc deficit: switching any of them off leaves it the same or makes it worse (−24 % for
+  the VI.A model). One seed per variant; leave-one-out misses interactions such as sky × noise.
+
 To rerun (needs the notebook 05 weights in `weights/`, including `edsr_superres_b_from_scratch.pt`):
 
 ```bash
@@ -170,6 +197,8 @@ START=old METHODS=full python src/adapt_fewshot.py      # VI.A start with the sa
 python src/adapt_summary.py
 for w in 0 1 2; do WORKER=$w NWORKERS=3 python src/adapt_flux.py & done; wait   # 36 runs, about 4.3 h
 python src/flux_summary.py
+for w in 0 1 2; do WORKER=$w NWORKERS=3 python src/ablate_degrade.py & done; wait   # 6 variants, about 8.5 h
+python src/ablate_summary.py
 ```
 
 ## Notebooks

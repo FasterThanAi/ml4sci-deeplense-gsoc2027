@@ -6,6 +6,9 @@ Pipeline per sample:
   zoom out (optional) -> random 128 crop (= HR target) -> Gaussian PSF -> anti-aliased bicubic 2x shrink
   -> normalise peak to 1 -> raise sky to a real HSC sky level -> correlated, signal-dependent Gaussian noise
   -> renormalise peak to 1 (VI.B LR files are max-normalised) -> brightness fit a*x+b (what the networks see on VI.B).
+
+cfg["off"] switches parts off for the ablation (ablate_degrade.py): any of "zoom", "lens", "psf", "sky", "noise".
+The random numbers are drawn the same way whatever is switched off, so the variants see the same crops and parameters.
 """
 import math
 from pathlib import Path
@@ -29,6 +32,7 @@ CFG = dict(
     s0_jitter=(0.9, 1.1),                   # x a sampled real per-image sky-noise std (input scale)
     gain_k=(5e-4, 3e-2),                    # var = s0^2 + k * signal (input scale), log-uniform
     noise_corr_sigma=(0.45, 0.65),          # Gaussian smoothing of the noise (HSC coadd noise is correlated)
+    off=(),                                 # parts switched off (ablation only)
 )
 
 
@@ -78,12 +82,13 @@ def _sersic(c, cy, cx, re, n, q, theta):
 def degrade(hr, gen, cfg=CFG, return_params=False):
     """hr: (N,1,H,W) clean simulated HR in [0,1]. Returns (lr_input (N,1,c/2,c/2), hr_target (N,1,c,c)[, params])."""
     n, c = hr.shape[0], cfg["crop"]
+    off = set(cfg.get("off", ()))
     a, b = float(EMP["a"]), float(EMP["b"])
     zl = torch.exp(_u(gen, math.log(cfg["zoom"][0]), math.log(cfg["zoom"][1]), n))
     zoom = torch.where(torch.rand(n, generator=gen) < cfg["p_zoom"], zl, torch.ones(n))
     tgt = []
     for i in range(n):
-        x = _zoom_out(hr[i], float(zoom[i])) if zoom[i] < 1 else hr[i]
+        x = _zoom_out(hr[i], float(zoom[i])) if zoom[i] < 1 and "zoom" not in off else hr[i]
         H = x.shape[-1]
         oy = 2 * int(torch.randint(0, (H - c) // 2 + 1, (1,), generator=gen))
         ox = 2 * int(torch.randint(0, (H - c) // 2 + 1, (1,), generator=gen))
@@ -93,21 +98,26 @@ def degrade(hr, gen, cfg=CFG, return_params=False):
             gal = _sersic(c, (H - 1) / 2 - oy, (H - 1) / 2 - ox, math.exp(float(_u(gen, math.log(cfg["lens_re"][0]), math.log(cfg["lens_re"][1]), 1))),
                           float(_u(gen, *cfg["lens_n"], 1)), float(_u(gen, *cfg["lens_q"], 1)),
                           float(_u(gen, 0, math.pi, 1)))
-            y = y + ll * gal[None]
-            y = y / y.max()
+            if "lens" not in off:
+                y = y + ll * gal[None]
+                y = y / y.max()
         tgt.append(y)
     tgt = torch.stack(tgt)
 
     j = torch.randint(0, len(EMP["psf"]), (n,), generator=gen).numpy()      # one real image's sky / noise / PSF
     psf = torch.from_numpy(EMP["psf"][j]).float().clamp_min(0.5) + _u(gen, -cfg["psf_jitter"], cfg["psf_jitter"], n)
-    lr = F.interpolate(_blur(tgt, psf), scale_factor=0.5, mode="bicubic", antialias=True, align_corners=False)
+    lr = F.interpolate(tgt if "psf" in off else _blur(tgt, psf), scale_factor=0.5, mode="bicubic", antialias=True, align_corners=False)
     lr = lr / lr.flatten(1).max(1).values.clamp_min(1e-6)[:, None, None, None]
 
     def bmed(x):
         return torch.cat([x[..., :6, :].flatten(1), x[..., -6:, :].flatten(1)], 1).median(1).values
 
     sky = torch.from_numpy(EMP["sky_raw"][j]).float()
-    lr = lr + (sky - bmed(lr)).clamp_min(0)[:, None, None, None]
+    if "sky" in off:
+        base = bmed(lr)
+    else:
+        lr = lr + (sky - bmed(lr)).clamp_min(0)[:, None, None, None]
+        base = sky
 
     s0 = torch.from_numpy(EMP["s0"][j]).float() * _u(gen, *cfg["s0_jitter"], n) / a   # input scale -> raw scale
     lo, hi = math.log(cfg["gain_k"][0]), math.log(cfg["gain_k"][1])
@@ -115,8 +125,9 @@ def degrade(hr, gen, cfg=CFG, return_params=False):
     cs = _u(gen, *cfg["noise_corr_sigma"], n)
     w = _blur(torch.randn(lr.shape, generator=gen), cs)
     w = w / w.flatten(1).std(1)[:, None, None, None]
-    signal = (lr - sky[:, None, None, None]).clamp_min(0)
-    lr = lr + torch.sqrt(s0[:, None, None, None] ** 2 + k[:, None, None, None] * signal) * w
+    signal = (lr - base[:, None, None, None]).clamp_min(0)
+    if "noise" not in off:
+        lr = lr + torch.sqrt(s0[:, None, None, None] ** 2 + k[:, None, None, None] * signal) * w
     lr = lr / lr.flatten(1).max(1).values[:, None, None, None]
     lr = a * lr + b
     if return_params:
