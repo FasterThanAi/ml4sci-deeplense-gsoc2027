@@ -129,6 +129,34 @@ full fine-tuning with paired-bootstrap 95 % CI:
 * Adapting brings back part of the flux bias of the real pairs: arc-flux error −4.5 % without adaptation, −4 to −12 %
   after it at 10 pairs.
 
+**A flux term in the fine-tuning loss** (`src/adapt_flux.py`, `src/flux_summary.py`, `report/results_10_flux.json`,
+`report/figures/10_flux_lambda.png`). Same start, subsets, steps and validation schedule as above, for upsampler + output
+conv ("tail") and full fine-tuning, with λ · mean |F(SR) / F(HR) − 1| added to the L1 loss, where F is the arc flux in the
+10 % aperture of the physics checks. λ = 0 is the run above (rerunning one of them gave 31.8176 vs 31.8171 dB). VI.B test
+(n = 30), mean over 3 subsets, difference to λ = 0 with paired-bootstrap 95 % CI:
+
+| Setting | λ | PSNR (dB) | PSNR − λ = 0 | Mean arc-flux error | Mean \|arc-flux error\| |
+|---|---|---|---|---|---|
+| no adaptation | | 30.74 | | −4.5 % | 21.8 % |
+| tail, 10 pairs | 0 | 31.78 | | −12.4 % | 21.0 % |
+| tail, 10 pairs | 0.1 | 31.13 | −0.65 [−0.97, −0.30] | −3.9 % | 20.2 % |
+| full, 10 pairs | 0 | 31.43 | | −6.1 % | 21.9 % |
+| full, 10 pairs | 0.1 | 30.75 | −0.68 [−1.31, −0.03] | −2.3 % | 21.3 % |
+| tail, 30 pairs | 0 | 31.98 | | −11.6 % | 21.1 % |
+| tail, 30 pairs | 0.1 | 31.21 | −0.77 [−1.07, −0.41] | −4.7 % | 20.1 % |
+| full, 30 pairs | 0 | 32.20 | | −12.0 % | 22.8 % |
+| full, 30 pairs | 0.03 | 31.17 | −1.03 [−1.62, −0.42] | −3.8 % | 21.0 % |
+
+* The flux term removes the mean bias (back to −2 to −5 %, as without adaptation) but costs 0.4 to 1.5 dB PSNR; the drop is
+  significant in 11 of 12 settings (λ = 0.03, 0.1, 0.3). The checkpoint chosen on validation PSNR is then mostly step 0 or 40.
+* The per-image |arc-flux error| stays at 20 to 23 %: no setting changes it significantly. With the term the ring radius stays 10 to 13 %
+  too small. Flux in 5 % and 25 % apertures and over the whole image, which the loss does not see, moves the same way.
+* Refitting each output's brightness to its HST image (an oracle diagnostic) explains this. Per-image flux errors correlate
+  0.92 to 1.00 with those of the model without adaptation, and after the refit every model, with or without the term, misses
+  12 to 14 % of the arc flux, on 28 to 30 of 30 images (bicubic: 27 %). The error is per-image brightness scatter, which
+  peak-normalised VI.B files do not let a model recover, plus a common structural deficit. The flux term only shifts the mean,
+  so flux is kept as an evaluation check, not a training loss.
+
 To rerun (needs the notebook 05 weights in `weights/`, including `edsr_superres_b_from_scratch.pt`):
 
 ```bash
@@ -140,6 +168,8 @@ python src/sweep_summary.py
 WORKER=0 NWORKERS=2 python src/adapt_fewshot.py & WORKER=1 NWORKERS=2 python src/adapt_fewshot.py; wait   # about 4 h
 START=old METHODS=full python src/adapt_fewshot.py      # VI.A start with the same validation schedule, about 2.5 h
 python src/adapt_summary.py
+for w in 0 1 2; do WORKER=$w NWORKERS=3 python src/adapt_flux.py & done; wait   # 36 runs, about 4.3 h
+python src/flux_summary.py
 ```
 
 ## Notebooks
