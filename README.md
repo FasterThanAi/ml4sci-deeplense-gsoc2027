@@ -184,6 +184,23 @@ refit above:
 * No part explains the common −13 % arc deficit: switching any of them off leaves it the same or makes it worse (−24 % for
   the VI.A model). One seed per variant; leave-one-out misses interactions such as sky × noise.
 
+**PSF width sweep** (same scripts and outputs). The full degradation with every PSF sigma multiplied by s
+(`CFG["psf_scale"]`; the fitted per-image VI.B sigmas still set the spread), to see whether a wider or narrower PSF changes
+the arc deficit. Same draws, training and comparison as the ablation:
+
+| PSF scale | PSNR − full, no adaptation | PSNR − full, tail 10 pairs | Refit arc flux, no adaptation / tail | Ring radius, tail |
+|---|---|---|---|---|
+| 0.7 | −0.70 [−1.21, −0.20] | −0.17 [−0.36, +0.00] | −12.0 % / −12.4 % | −12.5 % |
+| 1.0 (full) | | | −13.4 % / −13.2 % | −12.0 % |
+| 1.3 | +0.08 [−0.29, +0.47] | +0.04 [−0.07, +0.16] | −15.0 % / −13.8 % | −12.2 % |
+| 1.6 | +0.01 [−0.46, +0.50] | −0.01 [−0.27, +0.23] | −18.3 % / −15.1 % | −15.7 % |
+| 2.0 | −0.67 [−1.26, −0.06] | −0.13 [−0.43, +0.18] | −22.1 % / −15.8 % | −17.0 % |
+
+* The fitted width is about right: 1.0 to 1.6 tie, 0.7 and 2.0 lose 0.7 dB before adaptation, and after 10 real pairs all
+  are within 0.2 dB.
+* A wider PSF makes the arc deficit and the ring radius worse; a narrower one recovers about 1 point of flux at a PSNR cost.
+  So PSF width does not explain the −13 % deficit either. One seed per scale; only a Gaussian PSF.
+
 To rerun (needs the notebook 05 weights in `weights/`, including `edsr_superres_b_from_scratch.pt`):
 
 ```bash
@@ -197,7 +214,10 @@ START=old METHODS=full python src/adapt_fewshot.py      # VI.A start with the sa
 python src/adapt_summary.py
 for w in 0 1 2; do WORKER=$w NWORKERS=3 python src/adapt_flux.py & done; wait   # 36 runs, about 4.3 h
 python src/flux_summary.py
-for w in 0 1 2; do WORKER=$w NWORKERS=3 python src/ablate_degrade.py & done; wait   # 6 variants, about 8.5 h
+V=no_psf,full_seed43,no_lens,no_noise,no_sky,no_zoom
+for w in 0 1 2; do VARIANTS=$V WORKER=$w NWORKERS=3 python src/ablate_degrade.py & done; wait   # about 8.5 h
+V=psf_x0.7,psf_x1.3,psf_x1.6,psf_x2.0
+for w in 0 1 2 3; do VARIANTS=$V WORKER=$w NWORKERS=4 THREADS=9 python src/ablate_degrade.py & done; wait   # about 5 h
 python src/ablate_summary.py
 ```
 

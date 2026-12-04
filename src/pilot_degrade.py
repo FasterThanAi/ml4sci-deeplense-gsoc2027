@@ -8,6 +8,7 @@ Pipeline per sample:
   -> renormalise peak to 1 (VI.B LR files are max-normalised) -> brightness fit a*x+b (what the networks see on VI.B).
 
 cfg["off"] switches parts off for the ablation (ablate_degrade.py): any of "zoom", "lens", "psf", "sky", "noise".
+cfg["psf_scale"] multiplies the PSF sigma (the PSF width sweep in ablate_degrade.py).
 The random numbers are drawn the same way whatever is switched off, so the variants see the same crops and parameters.
 """
 import math
@@ -29,6 +30,7 @@ CFG = dict(
     lens_n=(0.7, 2.0),                      # Sersic index (n=4 is a 1-pixel spike at this scale)
     lens_q=(0.6, 1.0),                      # axis ratio
     psf_jitter=0.125,                       # +- around a sampled real per-image PSF sigma (HR px)
+    psf_scale=1.0,                          # multiplies the PSF sigma (PSF width sweep only)
     s0_jitter=(0.9, 1.1),                   # x a sampled real per-image sky-noise std (input scale)
     gain_k=(5e-4, 3e-2),                    # var = s0^2 + k * signal (input scale), log-uniform
     noise_corr_sigma=(0.45, 0.65),          # Gaussian smoothing of the noise (HSC coadd noise is correlated)
@@ -106,6 +108,7 @@ def degrade(hr, gen, cfg=CFG, return_params=False):
 
     j = torch.randint(0, len(EMP["psf"]), (n,), generator=gen).numpy()      # one real image's sky / noise / PSF
     psf = torch.from_numpy(EMP["psf"][j]).float().clamp_min(0.5) + _u(gen, -cfg["psf_jitter"], cfg["psf_jitter"], n)
+    psf = psf * cfg.get("psf_scale", 1.0)
     lr = F.interpolate(tgt if "psf" in off else _blur(tgt, psf), scale_factor=0.5, mode="bicubic", antialias=True, align_corners=False)
     lr = lr / lr.flatten(1).max(1).values.clamp_min(1e-6)[:, None, None, None]
 

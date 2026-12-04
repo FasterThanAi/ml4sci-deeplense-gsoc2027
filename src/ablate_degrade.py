@@ -6,13 +6,16 @@ fly, epoch chosen on the 27 VI.B validation pairs) with one part of the degradat
   no_psf    no seeing blur (only the bicubic 2x shrink)   no_sky    no raised HSC sky level
   no_noise  no added noise
 and full_seed43 is the full degradation with another seed, to show how much two identical set-ups differ.
+PSF width sweep: psf_x<s> is the full degradation with every PSF sigma multiplied by s (the fitted per-image VI.B
+sigmas are kept as the shape of the distribution), to test whether a wider or narrower PSF changes the arc deficit.
 The full degradation with seed 42 is the existing runs/pilot/edsr_realistic_pretrained.pt (its augmentation seed was
 not fixed, so even an exact rerun would differ a little). Switching a part off does not
 change the random draws (see pilot_degrade.py), so the variants see the same images, crops and parameters.
 
 Each pre-trained variant is then scored on VI.B test (no fine-tuning) and adapted with the upsampler + output conv
 ("tail") on 10 real pairs, 3 subsets, as in adapt_fewshot.py. Results go to runs/ablate/<variant>/; finished parts are
-skipped and stage 1 resumes from its last epoch. Split work with WORKER / NWORKERS.
+skipped and stage 1 resumes from its last epoch. VARIANTS=a,b picks the variants (default all); split them over
+workers with WORKER / NWORKERS.
 """
 import json
 import os
@@ -34,13 +37,17 @@ from sweep_realpairs import affine_psnr  # noqa: E402
 
 SMOKE = os.environ.get("SMOKE") == "1"
 OUT = ROOT / ("runs/ablate_smoke" if SMOKE else "runs/ablate")
-VARIANTS = {  # name: (parts switched off, seed); ordered so that each worker starts with the most informative run
-    "no_psf": (("psf",), 42),
-    "full_seed43": ((), 43),
-    "no_lens": (("lens",), 42),
-    "no_noise": (("noise",), 42),
-    "no_sky": (("sky",), 42),
-    "no_zoom": (("zoom",), 42),
+VARIANTS = {  # name: (changes to pilot_degrade.CFG, seed); ordered so that each worker starts with the most informative run
+    "no_psf": (dict(off=("psf",)), 42),
+    "full_seed43": (dict(), 43),
+    "no_lens": (dict(off=("lens",)), 42),
+    "no_noise": (dict(off=("noise",)), 42),
+    "no_sky": (dict(off=("sky",)), 42),
+    "no_zoom": (dict(off=("zoom",)), 42),
+    "psf_x0.7": (dict(psf_scale=0.7), 42),
+    "psf_x1.3": (dict(psf_scale=1.3), 42),
+    "psf_x1.6": (dict(psf_scale=1.6), 42),
+    "psf_x2.0": (dict(psf_scale=2.0), 42),
 }
 T0 = time.time()
 
@@ -69,12 +76,13 @@ if __name__ == "__main__":
         tr_a = tr_a[:64]
         cfg1.update(epochs=2)
     w, nw = int(os.environ.get("WORKER", "0")), int(os.environ.get("NWORKERS", "1"))
-    names = list(VARIANTS)[w::nw] if not SMOKE else os.environ.get("VARIANTS", "no_psf").split(",")
+    todo = os.environ.get("VARIANTS", "no_psf" if SMOKE else ",".join(VARIANTS)).split(",")
+    names = todo if SMOKE else todo[w::nw]
     for name in names:
-        off, seed = VARIANTS[name]
+        change, seed = VARIANTS[name]
         out = OUT / name
         out.mkdir(parents=True, exist_ok=True)
-        dcfg = dict(D.CFG, off=off)
+        dcfg = dict(D.CFG, **change)
         pre = out / "edsr_realistic_pretrained.pt"
         if pre.exists():
             ck = torch.load(pre, map_location="cpu", weights_only=False)
@@ -82,14 +90,14 @@ if __name__ == "__main__":
             log(name, "stage 1 already done")
         else:
             torch.manual_seed(seed)  # dihedral augmentation; the original pilot_train.py run left this seed unset
-            log(name, f"stage 1: parts off {off or 'none'}, seed {seed}")
+            log(name, f"stage 1: changes {change or 'none'}, seed {seed}")
             best = PT.pretrain(HR_A, tr_a, LRm, HR_B, va, dict(cfg1, seed=seed), out=out, seed=seed, dcfg=dcfg)
             state, best_epoch, best_valid = best["state"], best["epoch"], best["psnr"]
         res_path = out / "no_finetuning.json"
         if not res_path.exists():
             pred = S.predict_sr(PT.load_model(state), LRm, te, torch.device("cpu"))
             np.save(out / "no_finetuning_pred.npy", pred.astype(np.float16))
-            res = dict(variant=name, off=list(off), seed=seed, best_epoch=best_epoch, valid_psnr=best_valid,
+            res = dict(variant=name, change=change, seed=seed, best_epoch=best_epoch, valid_psnr=best_valid,
                        test_idx=te.tolist(), **scores(pred, HR_B[te]))
             res_path.write_text(json.dumps(res, default=float))
             log(f"{name} no fine-tuning: test PSNR {np.mean(res['psnr']):.3f} | oracle {np.mean(res['psnr_affine']):.3f} | "
