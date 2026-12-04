@@ -201,6 +201,28 @@ the arc deficit. Same draws, training and comparison as the ablation:
 * A wider PSF makes the arc deficit and the ring radius worse; a narrower one recovers about 1 point of flux at a PSNR cost.
   So PSF width does not explain the −13 % deficit either. One seed per scale; only a Gaussian PSF.
 
+**Where the arc deficit comes from** (`src/sim_deficit.py`, `report/results_12_sim_deficit.json`, a few minutes on CPU).
+The refit arc-flux diagnostic on the 1000 held-out VI.A test simulations, clean and degraded with the pilot pipeline
+(true HR known), and on VI.B with each output shifted onto its HST image (sub-pixel phase correlation). The shift and the
+smoothed aperture use the test HR, so they are diagnostics:
+
+| Setting | Pilot model | Bicubic |
+|---|---|---|
+| clean VI.A simulations (VI.A EDSR) | −0.2 % | −0.6 % |
+| HSC-like simulations | −3.7 % | −8.8 % |
+| + VI.B-level noise in the HR target | −9.1 % | −13.6 % |
+| + aperture from the HR smoothed by 1 px | −3.0 % | −6.3 % |
+| VI.B | −13.4 % | −27.0 % |
+| VI.B, output aligned to HST | −10.8 % | −25.3 % |
+| VI.B, aligned + smoothed aperture | −8.5 % | −22.8 % |
+
+* The VI.B HSC and HST images are offset by a median of 1.0 HR px (> 0.5 px on 27 of 30 test pairs; registration failed
+  on 1, left unshifted). Aligning raises PSNR by 0.81 dB for the pilot model and 0.85 dB after tail adaptation (VI.A
+  model +0.21, bicubic +0.18).
+* So of the −13 %: about 3–4 points come from the model (also on simulations), about 2.5 from the offset, about 2.5 from HST
+  noise that the 10 %-of-peak aperture picks up, and about 5.5 only on real pairs, for bicubic too (−22.8 % vs −6.3 %).
+  The last part is in the data: real arcs lose more than the degradation model makes them lose.
+
 To rerun (needs the notebook 05 weights in `weights/`, including `edsr_superres_b_from_scratch.pt`):
 
 ```bash
@@ -219,6 +241,7 @@ for w in 0 1 2; do VARIANTS=$V WORKER=$w NWORKERS=3 python src/ablate_degrade.py
 V=psf_x0.7,psf_x1.3,psf_x1.6,psf_x2.0
 for w in 0 1 2 3; do VARIANTS=$V WORKER=$w NWORKERS=4 THREADS=9 python src/ablate_degrade.py & done; wait   # about 5 h
 python src/ablate_summary.py
+python src/sim_deficit.py
 ```
 
 ## Notebooks
