@@ -1,0 +1,178 @@
+{
+ "registration": {
+  "train": {
+   "n": 243,
+   "failed": 6,
+   "offset_median": 1.110180139541626,
+   "offset_over_half_px": 214
+  },
+  "valid": {
+   "n": 27,
+   "failed": 1,
+   "offset_median": 1.082465648651123,
+   "offset_over_half_px": 25
+  },
+  "test": {
+   "n": 30,
+   "failed": 1,
+   "offset_median": 1.0700467824935913,
+   "offset_over_half_px": 26
+  }
+ },
+ "scored on registered test (n = 30)": {
+  "bicubic + brightness fit": {
+   "psnr": 29.30325167652956,
+   "refit_flux": -0.22652074694633484
+  },
+  "VI.A EDSR": {
+   "psnr": 29.441930596351913,
+   "refit_flux": -0.19167162477970123
+  },
+  "pilot model, no fine-tuning": {
+   "psnr": 31.51727567388692,
+   "refit_flux": -0.08671335130929947
+  },
+  "full, 10 pairs": {
+   "PSNR, raw pairs": 32.30225955108432,
+   "PSNR, registered pairs": 32.333568169801566,
+   "PSNR difference": [
+    0.03130861871724768,
+    -0.07843072360017905,
+    0.1389347566542972
+   ],
+   "refit arc flux, raw pairs": -0.08537933230400085,
+   "refit arc flux, registered pairs": -0.1010199561715126,
+   "refit arc flux difference": [
+    -0.015640614554286003,
+    -0.021154802292585373,
+    -0.009979736059904099
+   ]
+  },
+  "tail, 10 pairs": {
+   "PSNR, raw pairs": 32.60163085664147,
+   "PSNR, registered pairs": 32.35868425932667,
+   "PSNR difference": [
+    -0.24294659731479568,
+    -0.6237251868738751,
+    0.1150936830071506
+   ],
+   "refit arc flux, raw pairs": -0.08634727448225021,
+   "refit arc flux, registered pairs": -0.09486435353755951,
+   "refit arc flux difference": [
+    -0.008517052978277206,
+    -0.012141318060457706,
+    -0.004738712217658758
+   ]
+  },
+  "full, 30 pairs": {
+   "PSNR, raw pairs": 33.054881531791565,
+   "PSNR, registered pairs": 32.892830073964696,
+   "PSNR difference": [
+    -0.16205145782686567,
+    -0.5245803201297602,
+    0.2102471969515722
+   ],
+   "refit arc flux, raw pairs": -0.10146522521972656,
+   "refit arc flux, registered pairs": -0.10818447172641754,
+   "refit arc flux difference": [
+    -0.006719235796481371,
+    -0.013084251433610916,
+    -0.0010663006687536836
+   ]
+  },
+  "tail, 30 pairs": {
+   "PSNR, raw pairs": 32.89972805893172,
+   "PSNR, registered pairs": 32.929660594043405,
+   "PSNR difference": [
+    0.02993253511169005,
+    -0.08936887800549917,
+    0.15190175625987434
+   ],
+   "refit arc flux, raw pairs": -0.0897471159696579,
+   "refit arc flux, registered pairs": -0.09186889976263046,
+   "refit arc flux difference": [
+    -0.0021217933390289545,
+    -0.004321937449276447,
+    0.00010532033047638834
+   ]
+  }
+ },
+ "scored on raw test (n = 30)": {
+  "bicubic + brightness fit": {
+   "psnr": 29.10681521022892,
+   "refit_flux": -0.24436788260936737
+  },
+  "VI.A EDSR": {
+   "psnr": 29.244430068939778,
+   "refit_flux": -0.21018436551094055
+  },
+  "pilot model, no fine-tuning": {
+   "psnr": 30.73552809407286,
+   "refit_flux": -0.1099475622177124
+  },
+  "full, 10 pairs": {
+   "PSNR, raw pairs": 31.42815499747858,
+   "PSNR, registered pairs": 31.299384891157317,
+   "PSNR difference": [
+    -0.12877010632126584,
+    -0.21869911642267365,
+    -0.04256603498083319
+   ],
+   "refit arc flux, raw pairs": -0.10946311056613922,
+   "refit arc flux, registered pairs": -0.12800413370132446,
+   "refit arc flux difference": [
+    -0.018541010096669197,
+    -0.024113913998007774,
+    -0.012851514853537083
+   ]
+  },
+  "tail, 10 pairs": {
+   "PSNR, raw pairs": 31.780195033579158,
+   "PSNR, registered pairs": 31.394566281407137,
+   "PSNR difference": [
+    -0.38562875217201303,
+    -0.717164017601019,
+    -0.05966493309472781
+   ],
+   "refit arc flux, raw pairs": -0.10904999077320099,
+   "refit arc flux, registered pairs": -0.1211543083190918,
+   "refit arc flux difference": [
+    -0.012104318477213383,
+    -0.015473907813429832,
+    -0.008500510826706886
+   ]
+  },
+  "full, 30 pairs": {
+   "PSNR, raw pairs": 32.19693046594544,
+   "PSNR, registered pairs": 31.770487584217168,
+   "PSNR difference": [
+    -0.42644288172827616,
+    -0.7537210979284721,
+    -0.07868377309309939
+   ],
+   "refit arc flux, raw pairs": -0.1196603998541832,
+   "refit arc flux, registered pairs": -0.13406552374362946,
+   "refit arc flux difference": [
+    -0.014405119232833385,
+    -0.020715679973363876,
+    -0.009117993526160717
+   ]
+  },
+  "tail, 30 pairs": {
+   "PSNR, raw pairs": 31.97507575683158,
+   "PSNR, registered pairs": 31.85047535149986,
+   "PSNR difference": [
+    -0.12460040533171751,
+    -0.20243753101029607,
+    -0.04813574976015148
+   ],
+   "refit arc flux, raw pairs": -0.11234279721975327,
+   "refit arc flux, registered pairs": -0.11709507554769516,
+   "refit arc flux difference": [
+    -0.004752285312861204,
+    -0.007031658198684454,
+    -0.0025280024856328964
+   ]
+  }
+ }
+}

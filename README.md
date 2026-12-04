@@ -223,6 +223,25 @@ smoothed aperture use the test HR, so they are diagnostics:
   noise that the 10 %-of-peak aperture picks up, and about 5.5 only on real pairs, for bicubic too (−22.8 % vs −6.3 %).
   The last part is in the data: real arcs lose more than the degradation model makes them lose.
 
+**Training on registered pairs** (`src/register_pairs.py`, `report/results_13_register.json`, about 1.7 h on 3 CPU
+workers). Every VI.B pair is registered once from the pair alone: sub-pixel phase correlation between the bicubic-upsampled
+HSC image and the HST image, with the shift applied to the HST image (input unchanged; shifts above 4 HR px count as failed,
+8 of 300). The median offset is 1.1 HR px, mostly shared (mean about 0.75 px). The 12 few-shot runs above were then
+repeated on registered pairs (same subsets, seeds and schedule) and compared with the raw-pair runs on the registered test
+pairs (paired bootstrap, mean of 3 subsets; arc flux with the smoothed aperture):
+
+| Setting | PSNR, raw pairs | PSNR, registered pairs | Difference [95 % CI] | Refit arc flux, raw → registered |
+|---|---|---|---|---|
+| full, 10 pairs | 32.30 | 32.33 | +0.03 [−0.08, +0.14] | −8.5 → −10.1 % |
+| tail, 10 pairs | 32.60 | 32.36 | −0.24 [−0.62, +0.12] | −8.6 → −9.5 % |
+| full, 30 pairs | 33.05 | 32.89 | −0.16 [−0.52, +0.21] | −10.1 → −10.8 % |
+| tail, 30 pairs | 32.90 | 32.93 | +0.03 [−0.09, +0.15] | −9.0 → −9.2 % |
+
+* Training on registered pairs does not help at 10 or 30 pairs, and the arc flux is slightly worse.
+* Registering the test pairs is what matters: every model scores about 0.8 dB higher on registered test pairs (pilot model
+  30.74 → 31.52 dB, bicubic 29.11 → 29.30), whatever it was trained on. Unregistered test pairs understate the models.
+* Not run with all 243 training pairs. Registration is a rigid shift only.
+
 To rerun (needs the notebook 05 weights in `weights/`, including `edsr_superres_b_from_scratch.pt`):
 
 ```bash
@@ -242,6 +261,8 @@ V=psf_x0.7,psf_x1.3,psf_x1.6,psf_x2.0
 for w in 0 1 2 3; do VARIANTS=$V WORKER=$w NWORKERS=4 THREADS=9 python src/ablate_degrade.py & done; wait   # about 5 h
 python src/ablate_summary.py
 python src/sim_deficit.py
+for w in 0 1 2; do WORKER=$w NWORKERS=3 python src/register_pairs.py & done; wait   # about 1.7 h
+SUMMARY=1 python src/register_pairs.py
 ```
 
 ## Notebooks
